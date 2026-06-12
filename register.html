@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — BloodBridge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    body{display:flex;min-height:100vh;align-items:stretch;}
+    .auth-left{flex:1;background:radial-gradient(ellipse 100% 100% at 50% 0%,rgba(232,0,13,0.2) 0%,transparent 60%),var(--dark-2);border-right:1px solid var(--border);display:none;flex-direction:column;justify-content:space-between;padding:48px;position:relative;overflow:hidden;}
+    @media(min-width:900px){.auth-left{display:flex;}}
+    .auth-left-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.015) 1px,transparent 1px);background-size:48px 48px;}
+    .auth-left-content{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;}
+    .role-pills{display:flex;flex-direction:column;gap:14px;}
+    .role-pill{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 22px;}
+    .role-pill-name{font-family:var(--font-head);font-size:20px;letter-spacing:1px;color:var(--white);}
+    .role-pill-desc{font-size:13px;color:var(--text-3);}
+    .auth-right{width:100%;display:flex;flex-direction:column;justify-content:center;padding:40px;overflow-y:auto;}
+    @media(min-width:900px){.auth-right{min-width:460px;width:460px;}}
+    .auth-logo{display:flex;align-items:center;gap:10px;text-decoration:none;margin-bottom:32px;}
+    .auth-logo .logo-icon{width:36px;height:36px;font-size:18px;border-radius:8px;background:var(--red);display:flex;align-items:center;justify-content:center;}
+    .auth-logo .logo-text{font-family:var(--font-head);font-size:22px;color:var(--white);}
+    .auth-logo .logo-text span{color:var(--red);}
+    .auth-heading{font-family:var(--font-head);font-size:36px;letter-spacing:1px;color:var(--white);margin-bottom:4px;}
+    .auth-subheading{font-size:15px;color:var(--text-2);margin-bottom:24px;}
+    .role-selector{display:flex;gap:8px;margin-bottom:20px;}
+    .role-opt{flex:1;border:1.5px solid var(--border);border-radius:var(--radius);padding:12px 8px;text-align:center;cursor:pointer;transition:all var(--transition);background:var(--dark-3);}
+    .role-opt:hover{border-color:var(--red);}
+    .role-opt.selected{border-color:var(--red);background:rgba(232,0,13,0.1);}
+    .role-opt .emoji{font-size:24px;display:block;margin-bottom:4px;}
+    .role-opt .label{font-size:11px;font-family:var(--font-mono);text-transform:uppercase;color:var(--text-2);letter-spacing:0.5px;}
+    .role-opt.selected .label{color:var(--red);}
+    .blood-row{display:none;}
+    .auth-footer{margin-top:16px;text-align:center;font-size:14px;color:var(--text-3);}
+    .auth-footer a{color:var(--red);text-decoration:none;font-weight:600;}
+  </style>
+</head>
+<body>
+<div class="auth-left">
+  <div class="auth-left-bg"></div>
+  <a href="{{ url_for('auth.index') }}" style="text-decoration:none;display:flex;align-items:center;gap:12px;position:relative;z-index:1;">
+    <div style="width:40px;height:40px;background:var(--red);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">🩸</div>
+    <div style="font-family:var(--font-head);font-size:26px;color:var(--white);">Blood<span style="color:var(--red);">Bridge</span></div>
+  </a>
+  <div class="auth-left-content">
+    <div style="font-family:var(--font-head);font-size:48px;line-height:1;letter-spacing:1px;color:var(--white);margin-bottom:32px;">CHOOSE<br>YOUR <span style="color:var(--red);">ROLE</span></div>
+    <div class="role-pills">
+      <div class="role-pill"><div style="font-size:28px;">🤝</div><div><div class="role-pill-name">DONOR</div><div class="role-pill-desc">Give blood, book slots, save lives</div></div></div>
+      <div class="role-pill"><div style="font-size:28px;">🏥</div><div><div class="role-pill-name">HOSPITAL</div><div class="role-pill-desc">Post requests, track donations</div></div></div>
+      <div class="role-pill"><div style="font-size:28px;">🩺</div><div><div class="role-pill-name">DOCTOR</div><div class="role-pill-desc">Review donors, approve medically</div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="auth-right">
+  <a href="{{ url_for('auth.index') }}" class="auth-logo">
+    <div class="logo-icon">🩸</div>
+    <div class="logo-text">Blood<span>Bridge</span></div>
+  </a>
+  <h1 class="auth-heading">CREATE ACCOUNT</h1>
+  <p class="auth-subheading">Join thousands saving lives every day.</p>
+
+  {% with messages = get_flashed_messages(with_categories=True) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}">{% if category=='success' %}✓{% else %}✕{% endif %} {{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <form method="POST" action="{{ url_for('auth.register') }}">
+    <div class="form-group">
+      <label class="form-label">I am a…</label>
+      <div class="role-selector">
+        <div class="role-opt" onclick="selectRole('donor',this)"><span class="emoji">🤝</span><span class="label">Donor</span></div>
+        <div class="role-opt" onclick="selectRole('hospital',this)"><span class="emoji">🏥</span><span class="label">Hospital</span></div>
+        <div class="role-opt" onclick="selectRole('doctor',this)"><span class="emoji">🩺</span><span class="label">Doctor</span></div>
+      </div>
+      <input type="hidden" name="role" id="roleInput" required>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Full Name / Hospital Name</label>
+        <input type="text" name="name" class="form-control" placeholder="Enter name" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" name="phone" class="form-control" placeholder="10-digit number">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email Address</label>
+      <input type="email" name="email" class="form-control" placeholder="your@email.com" required>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-control" placeholder="Minimum 6 chars" required minlength="6">
+      </div>
+      <div class="form-group">
+        <label class="form-label">City / Location</label>
+        <input type="text" name="location" class="form-control" placeholder="e.g. Bengaluru">
+      </div>
+    </div>
+    <div class="form-group blood-row" id="bloodRow">
+      <label class="form-label">Blood Type</label>
+      <select name="blood_type" class="form-control">
+        <option value="">Select blood type</option>
+        {% for bt in blood_types %}<option>{{ bt }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top:8px;">Create Account →</button>
+  </form>
+  <div class="auth-footer">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></div>
+</div>
+
+<script>
+  function selectRole(role,el){
+    document.querySelectorAll('.role-opt').forEach(e=>e.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('roleInput').value=role;
+    document.getElementById('bloodRow').style.display=(role==='donor'||role==='doctor')?'block':'none';
+  }
+</script>
+</body>
+</html>

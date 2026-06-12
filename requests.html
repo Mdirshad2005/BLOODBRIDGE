@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Blood Requests — BloodBridge{% endblock %}
+{% block page_title %}BLOOD REQUESTS{% endblock %}
+
+{% block topbar_actions %}
+{% if session.role == 'hospital' %}
+<a href="{{ url_for('requests.new_request') }}" class="btn btn-primary btn-sm">+ New Request</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+
+{# ── Pending summary banner ──────────────────────────────────────────────── #}
+{% if pending_today > 0 or pending_yesterday > 0 %}
+<div class="pending-summary-banner" style="margin-bottom:20px;">
+  <div class="psb-header">
+    <span class="psb-icon">🩸</span>
+    <span>OPEN REQUESTS — RECENT ACTIVITY</span>
+  </div>
+  <div class="psb-grid">
+    <div class="psb-cell {% if pending_today > 0 %}psb-cell--active{% endif %}">
+      <div class="psb-dot today-dot"></div>
+      <div>
+        <div class="psb-day">TODAY</div>
+        {% if pending_today > 0 %}
+          <div class="psb-count psb-count--today">{{ pending_today }} open</div>
+          <div class="psb-status">⚠ Needs donors</div>
+        {% else %}
+          <div class="psb-count psb-count--clear">0 open</div>
+          <div class="psb-status psb-status--clear">✓ All clear</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="psb-divider"></div>
+    <div class="psb-cell {% if pending_yesterday > 0 %}psb-cell--stale{% endif %}">
+      <div class="psb-dot yesterday-dot"></div>
+      <div>
+        <div class="psb-day">YESTERDAY</div>
+        {% if pending_yesterday > 0 %}
+          <div class="psb-count psb-count--yesterday">{{ pending_yesterday }} open</div>
+          <div class="psb-status psb-status--stale">⚠ Still unresolved</div>
+        {% else %}
+          <div class="psb-count psb-count--clear">0 open</div>
+          <div class="psb-status psb-status--clear">✓ All clear</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="psb-all-clear" style="margin-bottom:20px;">
+  <span style="font-size:20px;">✅</span>
+  <span>No open requests from today or yesterday — all clear!</span>
+</div>
+{% endif %}
+
+{# ── Filters ─────────────────────────────────────────────────────────────── #}
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;">
+    <div class="form-group" style="margin:0;flex:1;min-width:140px;">
+      <label class="form-label">Blood Type</label>
+      <select name="blood_type" class="form-control">
+        <option value="">All Types</option>
+        {% for bt in blood_types %}
+        <option {% if blood_type == bt %}selected{% endif %}>{{ bt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;flex:1;min-width:140px;">
+      <label class="form-label">Urgency</label>
+      <select name="urgency" class="form-control">
+        <option value="">All</option>
+        <option value="critical" {% if urgency=='critical' %}selected{% endif %}>Critical</option>
+        <option value="urgent"   {% if urgency=='urgent'   %}selected{% endif %}>Urgent</option>
+        <option value="normal"   {% if urgency=='normal'   %}selected{% endif %}>Normal</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-outline">Clear</a>
+  </form>
+</div>
+
+{# ── Request cards ────────────────────────────────────────────────────────── #}
+{% if requests %}
+<div style="display:flex;flex-direction:column;gap:14px;">
+{% for r in requests %}
+<div class="card urgency-{{ r.urgency }}">
+  <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+    <div style="text-align:center;min-width:70px;">
+      <div class="blood-badge" style="width:56px;height:56px;font-size:18px;border-radius:50%;">{{ r.blood_type }}</div>
+    </div>
+    <div style="flex:1;min-width:200px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong style="font-size:16px;">{{ r.hospital_name }}</strong>
+        <span class="badge badge-{{ r.urgency }}">{{ r.urgency }}</span>
+        <span class="badge badge-open">{{ r.status | status_label }}</span>
+      </div>
+      <div style="font-size:14px;color:var(--text-2);">
+        Needs <strong style="color:var(--text);">{{ r.quantity }} units</strong> of {{ r.blood_type }} blood
+      </div>
+      {% if r.description %}
+      <div style="font-size:13px;color:var(--text-3);margin-top:6px;">{{ r.description }}</div>
+      {% endif %}
+      <div style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);margin-top:8px;">
+        Posted {{ r.created_at.strftime('%d %b %Y %H:%M') if r.created_at else '' }}
+      </div>
+    </div>
+    <div>
+      {% if session.role == 'donor' and r.status == 'open' %}
+      <a href="{{ url_for('appointments.new_appointment', request_id=r.id) }}" class="btn btn-primary">
+        🩸 Donate Now
+      </a>
+      {% elif session.role == 'donor' and r.status != 'open' %}
+      <span style="font-size:13px;color:var(--text-3);font-family:var(--font-mono);">No longer accepting</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="icon">🩸</div>
+    <p>No blood requests found matching your filters.</p>
+    {% if session.role == 'hospital' %}
+    <a href="{{ url_for('requests.new_request') }}" class="btn btn-primary" style="margin-top:16px;">Post a Request</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

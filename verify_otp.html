@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify OTP — BloodBridge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    body{display:flex;min-height:100vh;align-items:center;justify-content:center;
+         background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(232,0,13,0.15),transparent 60%),var(--dark);}
+    .otp-card{width:100%;max-width:440px;padding:0 20px;}
+    .otp-logo{display:flex;align-items:center;gap:10px;text-decoration:none;margin-bottom:40px;justify-content:center;}
+    .otp-logo .li{width:36px;height:36px;background:var(--red);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+    .otp-logo .lt{font-family:var(--font-head);font-size:22px;color:var(--white);}
+    .otp-logo .lt span{color:var(--red);}
+
+    /* Step indicator */
+    .steps{display:flex;align-items:center;gap:8px;margin-bottom:32px;}
+    .step-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:1.5px solid var(--border);color:var(--text-3);flex-shrink:0;transition:all 0.3s;}
+    .step-dot.done{background:var(--red);border-color:var(--red);color:#fff;}
+    .step-dot.active{border-color:var(--red);color:var(--red);}
+    .step-line{flex:1;height:1px;background:var(--border);}
+    .step-line.done{background:var(--red);}
+
+    /* OTP boxes */
+    .otp-row{display:flex;gap:10px;margin-bottom:8px;}
+    .otp-box{flex:1;text-align:center;font-size:24px;font-weight:700;
+             font-family:var(--font-mono);padding:14px 4px;
+             background:var(--dark-3);border:1.5px solid var(--border);
+             border-radius:var(--radius);color:var(--text);outline:none;
+             transition:border-color 0.2s;
+             -moz-appearance:textfield;}
+    .otp-box:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(232,0,13,0.12);}
+    .otp-box::-webkit-outer-spin-button,
+    .otp-box::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+    .otp-row.shake{animation:shake 0.4s ease;}
+
+    /* Timer */
+    .timer-row{display:flex;align-items:center;justify-content:space-between;
+               font-size:13px;color:var(--text-3);margin-bottom:20px;}
+    .timer-val{color:var(--red);font-family:var(--font-mono);font-weight:700;}
+    .resend-btn{background:none;border:none;cursor:pointer;color:var(--red);
+                font-size:13px;font-family:inherit;padding:0;text-decoration:underline;}
+    .resend-btn:disabled{color:var(--text-3);text-decoration:none;cursor:not-allowed;}
+
+    @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+  </style>
+</head>
+<body>
+<div class="otp-card">
+  <a href="{{ url_for('auth.login') }}" class="otp-logo">
+    <div class="li">🩸</div>
+    <div class="lt">Blood<span>Bridge</span></div>
+  </a>
+
+  <div class="steps">
+    <div class="step-dot done">✓</div>
+    <div class="step-line done"></div>
+    <div class="step-dot active">2</div>
+    <div class="step-line"></div>
+    <div class="step-dot">3</div>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=True) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}" style="margin-bottom:16px;">
+        {% if category=='success'%}✓{% else %}✕{% endif %} {{ message }}
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  <h1 style="font-family:var(--font-head);font-size:34px;letter-spacing:1px;color:var(--white);margin-bottom:6px;">
+    VERIFY OTP
+  </h1>
+  <p style="font-size:14px;color:var(--text-2);margin-bottom:24px;">
+    Enter the 6-digit code sent to your
+    <strong style="color:var(--white);">
+      {% if channel == 'sms' %}phone number{% else %}email address{% endif %}
+    </strong>.
+  </p>
+
+  <form method="POST" action="{{ url_for('auth.verify_otp') }}" id="otpForm">
+    <div class="otp-row" id="otpRow">
+      {% for i in range(6) %}
+      <input type="number" name="otp{{ i }}" id="otp{{ i }}"
+             class="otp-box" inputmode="numeric" min="0" max="9"
+             maxlength="1" autocomplete="off">
+      {% endfor %}
+    </div>
+    <div id="otpError" style="color:var(--red);font-size:13px;margin-bottom:12px;display:none;"></div>
+
+    <div class="timer-row">
+      <span>Code expires in <span class="timer-val" id="timerDisplay">5:00</span></span>
+      <button type="button" class="resend-btn" id="resendBtn"
+              onclick="resendOtp()" disabled>
+        Resend OTP (<span id="resendTimer">60</span>s)
+      </button>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-full btn-lg" id="verifyBtn">
+      Verify →
+    </button>
+  </form>
+
+  <div style="text-align:center;margin-top:20px;">
+    <a href="{{ url_for('auth.forgot_password') }}"
+       style="font-size:13px;color:var(--text-3);text-decoration:none;">
+      ← Change Email / Phone
+    </a>
+  </div>
+</div>
+
+<script>
+  // ── OTP box behaviour ─────────────────────────────────────────────────────
+  const boxes = document.querySelectorAll('.otp-box');
+  boxes.forEach((box, i) => {
+    box.addEventListener('input', () => {
+      const v = box.value.replace(/\D/g, '');
+      box.value = v.slice(-1);
+      if (v && i < boxes.length - 1) boxes[i + 1].focus();
+    });
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !box.value && i > 0) boxes[i - 1].focus();
+    });
+  });
+  boxes[0].addEventListener('paste', e => {
+    e.preventDefault();
+    const txt = (e.clipboardData || window.clipboardData)
+                  .getData('text').replace(/\D/g, '').slice(0, 6);
+    txt.split('').forEach((ch, j) => { if (boxes[j]) boxes[j].value = ch; });
+    boxes[Math.min(txt.length, 5)].focus();
+  });
+
+  // ── Expiry countdown (5 min) ──────────────────────────────────────────────
+  let expSec = 300;
+  const timerEl = document.getElementById('timerDisplay');
+  const expInterval = setInterval(() => {
+    expSec--;
+    const m = Math.floor(expSec / 60);
+    const s = expSec % 60;
+    timerEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+    if (expSec <= 0) { clearInterval(expInterval); timerEl.textContent = 'Expired'; }
+  }, 1000);
+
+  // ── Resend cooldown (60 s) ────────────────────────────────────────────────
+  let resendSec = 60;
+  const resendEl    = document.getElementById('resendTimer');
+  const resendBtn   = document.getElementById('resendBtn');
+  const resendInt   = setInterval(() => {
+    resendSec--;
+    if (resendEl) resendEl.textContent = resendSec;
+    if (resendSec <= 0) {
+      clearInterval(resendInt);
+      resendBtn.disabled   = false;
+      resendBtn.innerHTML  = 'Resend OTP';
+    }
+  }, 1000);
+
+  async function resendOtp() {
+    resendBtn.disabled  = true;
+    resendBtn.innerHTML = 'Sending…';
+    try {
+      const res  = await fetch('{{ url_for("auth.resend_otp") }}', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        boxes.forEach(b => b.value = '');
+        boxes[0].focus();
+        expSec = 300;
+        let r = 60;
+        resendBtn.innerHTML = `Resend OTP (<span id="resendTimer">${r}</span>s)`;
+        const ri = setInterval(() => {
+          r--;
+          const el = document.getElementById('resendTimer');
+          if (el) el.textContent = r;
+          if (r <= 0) { clearInterval(ri); resendBtn.disabled = false; resendBtn.innerHTML = 'Resend OTP'; }
+        }, 1000);
+      }
+    } catch (_) { resendBtn.disabled = false; }
+  }
+
+  // ── Shake on error ────────────────────────────────────────────────────────
+  {% with messages = get_flashed_messages(with_categories=True) %}
+    {% for category, message in messages %}
+      {% if category == 'error' %}
+        const row = document.getElementById('otpRow');
+        row.classList.remove('shake');
+        void row.offsetWidth;
+        row.classList.add('shake');
+      {% endif %}
+    {% endfor %}
+  {% endwith %}
+</script>
+</body>
+</html>

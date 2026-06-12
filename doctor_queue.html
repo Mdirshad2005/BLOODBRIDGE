@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Review Queue — BloodBridge{% endblock %}
+{% block page_title %}DOCTOR REVIEW QUEUE{% endblock %}
+
+{% block content %}
+
+{# ── Stats row ──────────────────────────────────────────────────────────── #}
+<div class="stats-grid" style="margin-bottom:24px;">
+  <div class="stat-card">
+    <div class="stat-icon">⏳</div>
+    <div class="stat-value" style="color:var(--amber);">{{ stats.pending }}</div>
+    <div class="stat-label">Awaiting Review</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon pulse">🔴</div>
+    <div class="stat-value" style="color:var(--red);">{{ stats.critical }}</div>
+    <div class="stat-label">Critical Cases</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">✅</div>
+    <div class="stat-value" style="color:var(--green);">{{ stats.resolved_today }}</div>
+    <div class="stat-label">Resolved Today</div>
+  </div>
+</div>
+
+{# ── Pending review queue ────────────────────────────────────────────────── #}
+{% if pending %}
+<div style="font-family:var(--font-mono); font-size:10px; letter-spacing:1.5px; text-transform:uppercase;
+            color:var(--text-3); margin-bottom:14px; display:flex; align-items:center; gap:8px;">
+  <span style="width:8px;height:8px;border-radius:50%;background:var(--amber);
+               box-shadow:0 0 6px var(--amber);flex-shrink:0;display:inline-block;"></span>
+  Pending Approval — {{ pending|length }} appointment{{ 's' if pending|length != 1 else '' }}
+</div>
+
+<div style="display:flex; flex-direction:column; gap:16px; margin-bottom:40px;">
+{% for a in pending %}
+<div class="card review-card urgency-{{ a.urgency }}" id="apt-{{ a.id }}">
+  <div class="review-top">
+
+    {# Left: donor + hospital info #}
+    <div class="review-info">
+      <div class="review-who">
+        <div class="donor-avatar">{{ a.donor_name[0].upper() }}</div>
+        <div>
+          <div class="review-name">{{ a.donor_name }}</div>
+          <div class="review-sub">Donor</div>
+        </div>
+      </div>
+
+      <div class="review-meta-grid">
+        <div class="review-meta-item">
+          <span class="review-meta-label">Blood Group</span>
+          <span class="blood-badge" style="width:36px;height:36px;font-size:13px;">{{ a.blood_type }}</span>
+        </div>
+        <div class="review-meta-item">
+          <span class="review-meta-label">Hospital</span>
+          <span class="review-meta-value">{{ a.hospital_name }}</span>
+        </div>
+        <div class="review-meta-item">
+          <span class="review-meta-label">Date &amp; Time</span>
+          <span class="review-meta-value">{{ a.scheduled_date }} · {{ a.scheduled_time }}</span>
+        </div>
+        <div class="review-meta-item">
+          <span class="review-meta-label">Urgency</span>
+          <span class="badge badge-{{ a.urgency }}">{{ a.urgency }}</span>
+        </div>
+        <div class="review-meta-item">
+          <span class="review-meta-label">Status</span>
+          <span class="badge badge-pending">Awaiting Review</span>
+        </div>
+        <div class="review-meta-item">
+          <span class="review-meta-label">Booked</span>
+          <span class="review-meta-value" style="font-family:var(--font-mono);font-size:11px;">
+            {{ a.created_at.strftime('%d %b %Y %H:%M') if a.created_at else '—' }}
+          </span>
+        </div>
+      </div>
+
+      {% if a.donor_notes %}
+      <div class="review-donor-notes">
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-3);
+                     text-transform:uppercase;letter-spacing:1px;">Donor Notes</span>
+        <p style="font-size:13px;color:var(--text-2);margin-top:4px;">{{ a.donor_notes }}</p>
+      </div>
+      {% endif %}
+    </div>
+
+    {# Right: action panel #}
+    <div class="review-actions">
+      <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:1px;
+                  text-transform:uppercase;color:var(--text-3);margin-bottom:12px;">
+        Doctor Decision
+      </div>
+
+      <form method="POST" action="{{ url_for('doctor.review_appointment', apt_id=a.id) }}"
+            class="review-form" id="form-{{ a.id }}">
+
+        <textarea name="doctor_notes" class="form-control doctor-notes-field"
+                  placeholder="Clinical notes (required for rejection/reschedule)…"
+                  rows="3"></textarea>
+
+        <div class="decision-buttons">
+          <button type="submit" name="status" value="doctor_approved"
+                  class="btn btn-approve"
+                  onclick="return confirmDecision(this, 'approve', {{ a.id }})">
+            ✓ Approve
+          </button>
+          <button type="submit" name="status" value="rejected_by_doctor"
+                  class="btn btn-reject"
+                  onclick="return confirmDecision(this, 'reject', {{ a.id }})">
+            ✕ Reject
+          </button>
+          <button type="submit" name="status" value="reschedule_requested"
+                  class="btn btn-reschedule"
+                  onclick="return confirmDecision(this, 'reschedule', {{ a.id }})">
+            ↻ Reschedule
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+
+{% else %}
+<div class="card" style="margin-bottom:24px;">
+  <div class="empty-state">
+    <div class="icon">🎉</div>
+    <p>No appointments awaiting your review.</p>
+    <p style="font-size:13px;margin-top:8px;">Check back later or browse all appointments.</p>
+  </div>
+</div>
+{% endif %}
+
+{# ── Resolved today (collapsed) ──────────────────────────────────────────── #}
+{% if resolved_today %}
+<div style="font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+            color:var(--text-3);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+  <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;"></span>
+  Resolved Today — {{ resolved_today|length }}
+</div>
+<div style="display:flex;flex-direction:column;gap:10px;">
+{% for a in resolved_today %}
+<div class="card" style="opacity:0.65;border-left:3px solid
+  {% if a.status == 'scheduled' %}var(--green)
+  {% elif a.status == 'rejected_by_doctor' %}var(--red)
+  {% else %}var(--amber)
+  {% endif %};">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div class="donor-avatar" style="width:32px;height:32px;font-size:13px;">{{ a.donor_name[0].upper() }}</div>
+      <div>
+        <div style="font-weight:600;font-size:14px;">{{ a.donor_name }}</div>
+        <div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">
+          {{ a.hospital_name }} · {{ a.scheduled_date }}
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="blood-badge" style="width:28px;height:28px;font-size:11px;">{{ a.blood_type }}</span>
+      <span class="badge
+        {% if a.status == 'scheduled' %}badge-scheduled
+        {% elif a.status == 'rejected_by_doctor' %}badge-rejected
+        {% else %}badge-reschedule
+        {% endif %}">
+        {{ a.status | status_label }}
+      </span>
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+
+<style>
+.review-card { padding: 0; overflow: hidden; }
+.review-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+.review-info {
+  flex: 1.5;
+  min-width: 280px;
+  padding: 24px;
+  border-right: 1px solid var(--border);
+}
+.review-actions {
+  flex: 1;
+  min-width: 260px;
+  padding: 24px;
+  background: rgba(255,255,255,0.015);
+}
+.review-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.donor-avatar {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--red-deep), var(--red));
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-head);
+  font-size: 18px; color: #fff; flex-shrink: 0;
+}
+.review-name  { font-weight: 700; font-size: 16px; color: var(--text); }
+.review-sub   { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); text-transform: uppercase; }
+.review-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.review-meta-item { display: flex; flex-direction: column; gap: 3px; }
+.review-meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+                     font-family: var(--font-mono); color: var(--text-3); }
+.review-meta-value { font-size: 13px; color: var(--text-2); }
+.review-donor-notes {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-top: 10px;
+}
+.doctor-notes-field { margin-bottom: 12px; min-height: 80px; font-size: 13px; }
+.decision-buttons { display: flex; flex-direction: column; gap: 8px; }
+.btn-approve   { background: rgba(0,232,122,0.12); color: var(--green); border: 1px solid rgba(0,232,122,0.3); font-size:14px; }
+.btn-approve:hover { background: rgba(0,232,122,0.22); border-color: var(--green); }
+.btn-reject    { background: rgba(232,0,13,0.1); color: #ff3344; border: 1px solid rgba(232,0,13,0.3); font-size:14px; }
+.btn-reject:hover { background: rgba(232,0,13,0.2); border-color: var(--red); }
+.btn-reschedule { background: rgba(255,184,0,0.1); color: var(--amber); border: 1px solid rgba(255,184,0,0.3); font-size:14px; }
+.btn-reschedule:hover { background: rgba(255,184,0,0.18); border-color: var(--amber); }
+@media (max-width: 700px) {
+  .review-info, .review-actions { border-right: none; border-bottom: 1px solid var(--border); }
+  .review-meta-grid { grid-template-columns: 1fr; }
+}
+</style>
+
+<script>
+function confirmDecision(btn, action, aptId) {
+  const form  = document.getElementById('form-' + aptId);
+  const notes = form.querySelector('.doctor-notes-field').value.trim();
+
+  if (action !== 'approve' && !notes) {
+    alert('Please enter clinical notes before rejecting or requesting a reschedule.');
+    form.querySelector('.doctor-notes-field').focus();
+    return false;
+  }
+  const labels = { approve: 'APPROVE', reject: 'REJECT', reschedule: 'REQUEST RESCHEDULE' };
+  return confirm(`Confirm: ${labels[action]} this appointment?`);
+}
+</script>
+{% endblock %}

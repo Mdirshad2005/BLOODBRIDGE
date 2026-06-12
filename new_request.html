@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}New Blood Request — BloodBridge{% endblock %}
+{% block page_title %}NEW BLOOD REQUEST{% endblock %}
+
+{% block content %}
+<div style="max-width:640px;">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🩸 POST A BLOOD REQUEST</div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=True) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{% if category=='success' %}✓{% else %}✕{% endif %} {{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Blood Type Required *</label>
+          <select name="blood_type" class="form-control" required>
+            <option value="">Select blood type</option>
+            {% for bt in blood_types %}
+            <option>{{ bt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Quantity (Units) *</label>
+          <input type="number" name="quantity" class="form-control" min="1" max="50" placeholder="e.g. 2" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Urgency Level *</label>
+        <div style="display:flex;gap:12px;margin-top:4px;">
+          {% for level, emoji, label in [('normal','🟢','Normal'),('urgent','🟡','Urgent'),('critical','🔴','Critical')] %}
+          <label style="flex:1;cursor:pointer;">
+            <input type="radio" name="urgency" value="{{ level }}" style="display:none;" class="urgency-radio">
+            <div class="urgency-card" data-level="{{ level }}"
+                 style="border:1.5px solid var(--border);border-radius:var(--radius);
+                        padding:16px;text-align:center;transition:all 0.2s;">
+              <div style="font-size:24px;margin-bottom:6px;{% if level == 'critical' %}animation:pulse-red 1.5s infinite;{% endif %}">{{ emoji }}</div>
+              <div style="font-family:var(--font-mono);font-size:11px;text-transform:uppercase;
+                          letter-spacing:1px;color:var(--text-2);">{{ label }}</div>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Description / Notes</label>
+        <textarea name="description" class="form-control"
+                  placeholder="Patient condition, specific requirements, urgency context…"></textarea>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:8px;">
+        <button type="submit" class="btn btn-primary btn-lg">🩸 Post Request</button>
+        <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-outline btn-lg">Cancel</a>
+      </div>
+    </form>
+  </div>
+
+  <div style="background:rgba(232,0,13,0.06);border:1px solid rgba(232,0,13,0.15);
+              border-radius:var(--radius-lg);padding:20px;margin-top:20px;">
+    <div style="font-family:var(--font-head);font-size:16px;letter-spacing:1px;
+                margin-bottom:10px;color:var(--red);">⚡ HOW IT WORKS</div>
+    <div style="font-size:13px;color:var(--text-2);line-height:1.9;">
+      1. Post your request with blood type and urgency<br>
+      2. Registered donors see your request and book a slot<br>
+      3. A doctor reviews and approves each donor medically<br>
+      4. You receive confirmed donor details once approved<br>
+      5. Mark the donation complete after it takes place
+    </div>
+  </div>
+</div>
+
+<script>
+  const colors = { normal: 'var(--green)', urgent: 'var(--amber)', critical: 'var(--red)' };
+  document.querySelectorAll('.urgency-radio').forEach(radio => {
+    radio.addEventListener('change', function () {
+      document.querySelectorAll('.urgency-card').forEach(c => {
+        c.style.borderColor = 'var(--border)';
+        c.style.background  = '';
+      });
+      const card = this.closest('label').querySelector('.urgency-card');
+      card.style.borderColor = colors[this.value];
+      card.style.background  = 'rgba(0,0,0,0.2)';
+    });
+  });
+</script>
+{% endblock %}

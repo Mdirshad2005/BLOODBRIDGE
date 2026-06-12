@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Profile — BloodBridge{% endblock %}
+{% block page_title %}MY PROFILE{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="max-width:900px;">
+
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <div class="card" style="text-align:center;padding:36px;">
+      <div style="width:80px;height:80px;border-radius:50%;
+                  background:linear-gradient(135deg,var(--red-deep),var(--red));
+                  display:flex;align-items:center;justify-content:center;
+                  font-family:var(--font-head);font-size:36px;color:#fff;margin:0 auto 16px;">
+        {{ user.name[0].upper() }}
+      </div>
+      <div style="font-family:var(--font-head);font-size:28px;letter-spacing:1px;
+                  color:var(--white);margin-bottom:4px;">{{ user.name }}</div>
+      <div style="font-size:12px;font-family:var(--font-mono);color:var(--text-3);
+                  text-transform:uppercase;letter-spacing:1.5px;margin-bottom:16px;">{{ user.role }}</div>
+      {% if user.blood_type %}
+      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(232,0,13,0.1);
+                  border:1px solid rgba(232,0,13,0.2);border-radius:20px;padding:6px 16px;">
+        <span style="font-size:16px;">🩸</span>
+        <span style="font-family:var(--font-head);font-size:18px;color:var(--red);">{{ user.blood_type }}</span>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if session.role == 'donor' %}
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;">🏆 YOUR IMPACT</div>
+      <div style="display:flex;gap:16px;">
+        <div style="flex:1;text-align:center;padding:16px;background:var(--dark-3);border-radius:var(--radius);">
+          <div style="font-family:var(--font-head);font-size:36px;color:var(--red);">{{ donations }}</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-3);
+                      text-transform:uppercase;letter-spacing:1px;margin-top:4px;">Donations</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:16px;background:var(--dark-3);border-radius:var(--radius);">
+          <div style="font-family:var(--font-head);font-size:36px;color:var(--green);">{{ donations * 3 }}</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-3);
+                      text-transform:uppercase;letter-spacing:1px;margin-top:4px;">Lives Helped</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;">ℹ️ ACCOUNT INFO</div>
+      {% for label, value in [
+        ('Email', user.email),
+        ('Phone', user.phone or '—'),
+        ('Location', user.location or '—'),
+        ('Member Since', user.created_at.strftime('%d %b %Y') if user.created_at else '—'),
+        ('Role', user.role | title),
+      ] %}
+      <div style="display:flex;justify-content:space-between;font-size:14px;
+                  border-bottom:1px solid rgba(255,255,255,0.04);padding:10px 0;">
+        <span style="color:var(--text-3);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;">{{ label }}</span>
+        <span>{{ value }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="margin-bottom:20px;">✏️ EDIT PROFILE</div>
+
+    {% with messages = get_flashed_messages(with_categories=True) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{% if category=='success' %}✓{% else %}✕{% endif %} {{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST">
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" name="name" class="form-control" value="{{ user.name }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" name="phone" class="form-control" value="{{ user.phone or '' }}" placeholder="10-digit number">
+      </div>
+      <div class="form-group">
+        <label class="form-label">City / Location</label>
+        <input type="text" name="location" class="form-control" value="{{ user.location or '' }}" placeholder="e.g. Bengaluru">
+      </div>
+      {% if user.role in ['donor', 'doctor'] %}
+      <div class="form-group">
+        <label class="form-label">Blood Type</label>
+        <select name="blood_type" class="form-control">
+          <option value="">Not specified</option>
+          {% for bt in blood_types %}
+          <option {% if user.blood_type == bt %}selected{% endif %}>{{ bt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% else %}
+      <input type="hidden" name="blood_type" value="">
+      {% endif %}
+      <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top:8px;">Save Changes</button>
+    </form>
+
+    <div style="margin-top:24px;padding-top:24px;border-top:1px solid var(--border);">
+      <div style="font-size:13px;color:var(--text-3);margin-bottom:12px;">Danger Zone</div>
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-outline btn-full"
+         style="color:#ff4455;border-color:rgba(255,68,85,0.3);">Sign Out</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

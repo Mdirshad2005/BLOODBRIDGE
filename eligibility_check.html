@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Eligibility Check — BloodBridge{% endblock %}
+{% block page_title %}ELIGIBILITY CHECK{% endblock %}
+
+{% block content %}
+<div style="max-width:640px;">
+
+  {# ── Request context ────────────────────────────────────────────────────── #}
+  <div class="card urgency-{{ req.urgency }}" style="margin-bottom:20px;">
+    <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+      <div class="blood-badge" style="width:56px;height:56px;font-size:18px;">{{ req.blood_type }}</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <strong style="font-size:18px;">{{ req.hospital_name }}</strong>
+          <span class="badge badge-{{ req.urgency }}">{{ req.urgency }}</span>
+        </div>
+        <div style="font-size:14px;color:var(--text-2);">
+          Needs <strong style="color:var(--text);">{{ req.quantity }} units</strong> of {{ req.blood_type }} blood
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Failure state ──────────────────────────────────────────────────────── #}
+  {% if failed %}
+  <div style="background:rgba(232,0,13,0.08);border:1px solid rgba(232,0,13,0.25);
+              border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:24px;">
+    <div style="font-family:var(--font-head);font-size:18px;color:var(--red);
+                letter-spacing:1px;margin-bottom:12px;">⚠️ NOT ELIGIBLE TO DONATE</div>
+    <p style="font-size:14px;color:var(--text-2);margin-bottom:12px;">
+      Based on your answers, you are currently not eligible to donate blood.
+      Please review the reasons below and consult a healthcare professional.
+    </p>
+    <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;">
+      {% for r in reasons %}
+      <li style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--text-2);">
+        <span style="color:var(--red);flex-shrink:0;margin-top:1px;">✕</span>
+        <span>{{ r }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div style="margin-top:16px;">
+      <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-outline">
+        ← Browse Other Requests
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── Assessment form ────────────────────────────────────────────────────── #}
+  <div class="card">
+    <div style="margin-bottom:20px;">
+      <div class="card-title">🩺 DONOR ELIGIBILITY ASSESSMENT</div>
+      <p style="font-size:13px;color:var(--text-3);margin-top:6px;">
+        Please answer all questions honestly. This ensures donor and recipient safety.
+      </p>
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('appointments.eligibility_check', request_id=req.id) }}">
+
+      {# ── Basic qualifications ──────────────────────────────────────────── #}
+      <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+                  text-transform:uppercase;color:var(--text-3);margin-bottom:14px;">
+        Basic Qualifications
+      </div>
+
+      <div class="elig-item">
+        <label class="elig-label">
+          <input type="checkbox" name="age_confirmed" value="true" class="elig-check">
+          <span class="elig-text">
+            <strong>Age</strong> — I am between 18 and 65 years old
+          </span>
+        </label>
+      </div>
+
+      <div class="elig-item">
+        <label class="elig-label">
+          <input type="checkbox" name="weight_confirmed" value="true" class="elig-check">
+          <span class="elig-text">
+            <strong>Weight</strong> — I weigh at least 50 kg (110 lbs)
+          </span>
+        </label>
+      </div>
+
+      {# ── Last donation ─────────────────────────────────────────────────── #}
+      <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+                  text-transform:uppercase;color:var(--text-3);margin:20px 0 14px;">
+        Donation History
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Last Donation Date (leave blank if you have never donated)</label>
+        <input type="date" name="last_donation_date" class="form-control"
+               style="color-scheme:dark;" max="{{ today }}">
+        <div style="font-size:12px;color:var(--text-3);margin-top:6px;">
+          You must wait at least 56 days (8 weeks) between whole-blood donations.
+        </div>
+      </div>
+
+      {# ── Health conditions ─────────────────────────────────────────────── #}
+      <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+                  text-transform:uppercase;color:var(--text-3);margin:20px 0 14px;">
+        Current Health Status
+      </div>
+
+      <div class="elig-item elig-item--warn">
+        <label class="elig-label">
+          <input type="checkbox" name="has_illness" value="true" class="elig-check warn-check">
+          <span class="elig-text">
+            <strong>Illness / Fever</strong> — I am currently experiencing illness, fever, or cold
+          </span>
+        </label>
+      </div>
+
+      <div class="elig-item elig-item--warn">
+        <label class="elig-label">
+          <input type="checkbox" name="has_medications" value="true" class="elig-check warn-check">
+          <span class="elig-text">
+            <strong>Medications</strong> — I am currently taking prescription medications that may affect donation
+          </span>
+        </label>
+      </div>
+
+      <div class="elig-item elig-item--warn">
+        <label class="elig-label">
+          <input type="checkbox" name="had_surgery" value="true" class="elig-check warn-check">
+          <span class="elig-text">
+            <strong>Surgery</strong> — I have had a major surgery in the last 6 months
+          </span>
+        </label>
+      </div>
+
+      {# ── Lifestyle ─────────────────────────────────────────────────────── #}
+      <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+                  text-transform:uppercase;color:var(--text-3);margin:20px 0 14px;">
+        Lifestyle (Last 24 Hours)
+      </div>
+
+      <div class="elig-item">
+        <label class="elig-label">
+          <input type="checkbox" name="alcohol_free" value="true" class="elig-check">
+          <span class="elig-text">
+            <strong>Alcohol-free</strong> — I have not consumed alcohol in the last 24 hours
+          </span>
+        </label>
+      </div>
+
+      <div class="elig-item">
+        <label class="elig-label">
+          <input type="checkbox" name="sleep_confirmed" value="true" class="elig-check">
+          <span class="elig-text">
+            <strong>Rest</strong> — I have had at least 6 hours of sleep last night
+          </span>
+        </label>
+      </div>
+
+      {# ── Final confirmation ─────────────────────────────────────────────── #}
+      <div style="background:rgba(0,232,122,0.05);border:1px solid rgba(0,232,122,0.2);
+                  border-radius:var(--radius);padding:16px;margin:24px 0;">
+        <label class="elig-label" style="cursor:pointer;">
+          <input type="checkbox" name="self_confirmed" value="true" id="finalCheck"
+                 style="width:18px;height:18px;accent-color:var(--green);flex-shrink:0;">
+          <span style="font-size:14px;color:var(--green);font-weight:600;">
+            I confirm that I am medically eligible to donate blood and the above information is accurate.
+          </span>
+        </label>
+      </div>
+
+      <div style="display:flex;gap:12px;">
+        <button type="submit" class="btn btn-primary btn-lg" id="submitBtn" disabled>
+          🩸 Proceed to Booking
+        </button>
+        <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-outline btn-lg">
+          Cancel
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+.elig-item{
+  padding:12px 14px;border-radius:var(--radius);border:1px solid var(--border);
+  background:rgba(255,255,255,0.02);margin-bottom:8px;transition:border-color 0.2s;
+}
+.elig-item:has(.elig-check:checked){border-color:rgba(0,232,122,0.3);background:rgba(0,232,122,0.04);}
+.elig-item--warn:has(.warn-check:checked){border-color:rgba(232,0,13,0.3);background:rgba(232,0,13,0.04);}
+.elig-label{display:flex;align-items:flex-start;gap:12px;cursor:pointer;}
+.elig-check{width:16px;height:16px;flex-shrink:0;margin-top:2px;accent-color:var(--green);}
+.elig-text{font-size:14px;color:var(--text-2);line-height:1.5;}
+.elig-text strong{color:var(--text);}
+</style>
+
+<script>
+  const today = new Date().toISOString().split('T')[0];
+  const dateInput = document.querySelector('input[type=date]');
+  if (dateInput) dateInput.max = today;
+
+  const finalCheck = document.getElementById('finalCheck');
+  const submitBtn  = document.getElementById('submitBtn');
+  finalCheck.addEventListener('change', () => {
+    submitBtn.disabled = !finalCheck.checked;
+  });
+
+  // Warn if disqualifying box is checked
+  document.querySelectorAll('.warn-check').forEach(cb => {
+    cb.addEventListener('change', function() {
+      const item = this.closest('.elig-item');
+      if (this.checked) {
+        item.style.borderColor = 'var(--red)';
+      } else {
+        item.style.borderColor = 'var(--border)';
+      }
+    });
+  });
+</script>
+{% endblock %}

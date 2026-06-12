@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — BloodBridge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    body { display:flex;min-height:100vh;align-items:stretch; }
+    .auth-left {
+      flex:1;
+      background: radial-gradient(ellipse 100% 100% at 50% 0%,rgba(232,0,13,0.2) 0%,transparent 60%), var(--dark-2);
+      border-right:1px solid var(--border);
+      display:none;flex-direction:column;justify-content:space-between;
+      padding:48px;position:relative;overflow:hidden;
+    }
+    @media(min-width:900px){.auth-left{display:flex;}}
+    .auth-left-bg {
+      position:absolute;inset:0;
+      background-image:linear-gradient(rgba(255,255,255,0.015) 1px,transparent 1px),
+                       linear-gradient(90deg,rgba(255,255,255,0.015) 1px,transparent 1px);
+      background-size:48px 48px;
+    }
+    .auth-left-content{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;}
+    .auth-big-text{font-family:var(--font-head);font-size:80px;line-height:0.9;letter-spacing:2px;color:var(--white);margin-bottom:24px;}
+    .auth-big-text span{color:var(--red);}
+    .auth-sub{font-size:16px;color:var(--text-2);line-height:1.7;max-width:360px;}
+    .auth-testimonial{position:relative;z-index:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;}
+    .auth-testimonial p{font-size:14px;color:var(--text-2);font-style:italic;line-height:1.7;}
+    .auth-testimonial .author{font-size:12px;color:var(--text-3);font-family:var(--font-mono);margin-top:10px;}
+    .auth-right{width:100%;max-width:480px;display:flex;flex-direction:column;justify-content:center;padding:48px 40px;}
+    @media(min-width:900px){.auth-right{min-width:440px;width:440px;}}
+    .auth-logo{display:flex;align-items:center;gap:10px;text-decoration:none;margin-bottom:48px;}
+    .auth-logo .logo-icon{width:36px;height:36px;font-size:18px;border-radius:8px;background:var(--red);display:flex;align-items:center;justify-content:center;}
+    .auth-logo .logo-text{font-family:var(--font-head);font-size:22px;color:var(--white);}
+    .auth-logo .logo-text span{color:var(--red);}
+    .auth-heading{font-family:var(--font-head);font-size:40px;letter-spacing:1px;color:var(--white);margin-bottom:6px;}
+    .auth-subheading{font-size:15px;color:var(--text-2);margin-bottom:36px;}
+    .demo-box{background:rgba(232,0,13,0.08);border:1px solid rgba(232,0,13,0.2);border-radius:var(--radius);padding:14px 16px;font-size:13px;color:var(--text-2);font-family:var(--font-mono);margin-bottom:28px;line-height:1.8;}
+    .demo-box strong{color:var(--red);}
+    .eye-btn{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-3);font-size:16px;padding:4px;transition:color 0.2s;}
+    .eye-btn:hover{color:var(--red);}
+    .auth-footer{margin-top:28px;text-align:center;font-size:14px;color:var(--text-3);}
+    .auth-footer a{color:var(--red);text-decoration:none;font-weight:600;}
+    .auth-footer a:hover{text-decoration:underline;}
+    .link-row{display:flex;align-items:center;justify-content:flex-end;margin-top:-4px;margin-bottom:24px;}
+    .text-link{font-size:13px;color:var(--red);background:none;border:none;cursor:pointer;font-family:inherit;padding:0;}
+  </style>
+</head>
+<body>
+<div class="auth-left">
+  <div class="auth-left-bg"></div>
+  <a href="{{ url_for('auth.index') }}" style="text-decoration:none;display:flex;align-items:center;gap:12px;position:relative;z-index:1;">
+    <div style="width:40px;height:40px;background:var(--red);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">🩸</div>
+    <div style="font-family:var(--font-head);font-size:26px;color:var(--white);">Blood<span style="color:var(--red);">Bridge</span></div>
+  </a>
+  <div class="auth-left-content">
+    <div class="auth-big-text">EVERY<br><span>DROP</span><br>MATTERS</div>
+    <p class="auth-sub">Connect hospitals with donors. Doctors ensure every donation is safe. One platform, one mission.</p>
+  </div>
+  <div class="auth-testimonial">
+    <p>"BloodBridge notified me within 30 seconds. I was at the hospital in an hour. The patient survived."</p>
+    <div class="author">— Arjun M., Blood Donor · Bengaluru</div>
+  </div>
+</div>
+
+<div class="auth-right">
+  <a href="{{ url_for('auth.index') }}" class="auth-logo">
+    <div class="logo-icon">🩸</div>
+    <div class="logo-text">Blood<span>Bridge</span></div>
+  </a>
+
+  {% with messages = get_flashed_messages(with_categories=True) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}" style="margin-bottom:16px;">
+        {% if category == 'success' %}✓{% else %}✕{% endif %} {{ message }}
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  <h1 class="auth-heading">WELCOME BACK</h1>
+  <p class="auth-subheading">Sign in to your account to continue.</p>
+
+  <div class="demo-box">
+    <strong>Demo Accounts:</strong><br>
+    🏥 Hospital: hospital@demo.com<br>
+    🩺 Doctor:   doctor@demo.com<br>
+    🤝 Donor:    donor@demo.com<br>
+    <strong>Password:</strong> demo123
+  </div>
+
+  <form method="POST" action="{{ url_for('auth.login') }}">
+    <div class="form-group">
+      <label class="form-label">Email Address</label>
+      <input type="email" name="email" class="form-control"
+             placeholder="your@email.com" required autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <div style="position:relative;">
+        <input type="password" name="password" id="loginPwd" class="form-control"
+               placeholder="••••••••" required style="padding-right:44px;">
+        <button type="button" class="eye-btn"
+                onclick="const i=document.getElementById('loginPwd');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈';">👁</button>
+      </div>
+    </div>
+    <div class="link-row">
+      <a href="/forgot-password" class="text-link" style="font-size:13px;color:var(--text-3);">Forgot password?</a>
+    </div>
+    <button type="submit" class="btn btn-primary btn-full btn-lg">Sign In →</button>
+  </form>
+
+  <div class="auth-footer">
+    Don't have an account? <a href="{{ url_for('auth.register') }}">Register here</a>
+  </div>
+</div>
+</body>
+</html>

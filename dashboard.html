@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — BloodBridge{% endblock %}
+{% block page_title %}DASHBOARD{% endblock %}
+
+{% block topbar_actions %}
+{% if session.role == 'hospital' %}
+<a href="{{ url_for('requests.new_request') }}" class="btn btn-primary btn-sm">+ New Request</a>
+{% elif session.role == 'doctor' %}
+<a href="{{ url_for('doctor.review_queue') }}" class="btn btn-primary btn-sm">🩺 Review Queue</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+
+{# ── Stats grid ──────────────────────────────────────────────────────────── #}
+<div class="stats-grid">
+{% if session.role == 'hospital' %}
+  <div class="stat-card">
+    <div class="stat-icon">📋</div>
+    <div class="stat-value">{{ stats.total_requests }}</div>
+    <div class="stat-label">Total Requests</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">🔴</div>
+    <div class="stat-value">{{ stats.open_requests }}</div>
+    <div class="stat-label">Open Requests</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📅</div>
+    <div class="stat-value">{{ stats.appointments_today }}</div>
+    <div class="stat-label">Today's Appts</div>
+  </div>
+
+{% elif session.role == 'donor' %}
+  <div class="stat-card">
+    <div class="stat-icon">🩸</div>
+    <div class="stat-value">{{ stats.donations }}</div>
+    <div class="stat-label">Donations Made</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">⏳</div>
+    <div class="stat-value">{{ stats.pending }}</div>
+    <div class="stat-label">Awaiting Approval</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📣</div>
+    <div class="stat-value">{{ stats.open_requests }}</div>
+    <div class="stat-label">Open Requests</div>
+  </div>
+
+{% elif session.role == 'doctor' %}
+  <div class="stat-card">
+    <div class="stat-icon">⏳</div>
+    <div class="stat-value" style="color:var(--amber);">{{ stats.pending_review }}</div>
+    <div class="stat-label">Pending Review</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon pulse">🔴</div>
+    <div class="stat-value" style="color:var(--red);">{{ stats.critical }}</div>
+    <div class="stat-label">Critical Cases</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📋</div>
+    <div class="stat-value">{{ stats.open_requests }}</div>
+    <div class="stat-label">Open Requests</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">👥</div>
+    <div class="stat-value">{{ stats.total_donors }}</div>
+    <div class="stat-label">Registered Donors</div>
+  </div>
+{% endif %}
+</div>
+
+{# ── Pending requests timeline banner ────────────────────────────────────── #}
+{% set today_pending    = [] %}
+{% set yesterday_pending = [] %}
+{% for r in pending_requests %}
+  {% if r.created_at and r.created_at.strftime('%Y-%m-%d') == today_str %}
+    {% set _ = today_pending.append(r) %}
+  {% elif r.created_at and r.created_at.strftime('%Y-%m-%d') == yesterday_str %}
+    {% set _ = yesterday_pending.append(r) %}
+  {% endif %}
+{% endfor %}
+
+{% if today_pending or yesterday_pending %}
+<div class="pending-timeline" style="margin-bottom:24px;">
+  {% if today_pending %}
+  <div class="pending-section">
+    <div class="pending-section-header">
+      <span class="pending-dot today-dot"></span>
+      <span class="pending-day-label">TODAY'S OPEN REQUESTS</span>
+      <span class="pending-count-badge">{{ today_pending|length }}</span>
+    </div>
+    <div class="pending-list">
+      {% for r in today_pending %}
+      <div class="pending-row urgency-{{ r.urgency }}">
+        <span class="blood-badge" style="width:32px;height:32px;font-size:11px;flex-shrink:0;">{{ r.blood_type }}</span>
+        <div class="pending-row-info">
+          <strong>{{ r.hospital_name }}</strong>
+          <span class="pending-qty">{{ r.quantity }} units</span>
+        </div>
+        <span class="badge badge-{{ r.urgency }}" style="flex-shrink:0;">{{ r.urgency }}</span>
+        <span class="pending-time">{{ r.created_at.strftime('%H:%M') if r.created_at else '' }}</span>
+        {% if session.role == 'donor' %}
+        <a href="{{ url_for('appointments.new_appointment', request_id=r.id) }}" class="btn btn-primary btn-sm" style="flex-shrink:0;">Donate</a>
+        {% elif session.role == 'hospital' %}
+        <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-ghost btn-sm" style="flex-shrink:0;">View</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if yesterday_pending %}
+  <div class="pending-section" style="margin-top:14px;">
+    <div class="pending-section-header">
+      <span class="pending-dot yesterday-dot"></span>
+      <span class="pending-day-label" style="color:var(--text-3);">YESTERDAY'S OPEN REQUESTS</span>
+      <span class="pending-count-badge" style="background:rgba(255,255,255,0.06);color:var(--text-2);">{{ yesterday_pending|length }}</span>
+    </div>
+    <div class="pending-list">
+      {% for r in yesterday_pending %}
+      <div class="pending-row urgency-{{ r.urgency }}" style="opacity:0.75;">
+        <span class="blood-badge" style="width:32px;height:32px;font-size:11px;flex-shrink:0;">{{ r.blood_type }}</span>
+        <div class="pending-row-info">
+          <strong>{{ r.hospital_name }}</strong>
+          <span class="pending-qty">{{ r.quantity }} units</span>
+        </div>
+        <span class="badge badge-{{ r.urgency }}" style="flex-shrink:0;">{{ r.urgency }}</span>
+        <span class="pending-time">{{ r.created_at.strftime('%H:%M') if r.created_at else '' }} · yesterday</span>
+        {% if session.role == 'donor' %}
+        <a href="{{ url_for('appointments.new_appointment', request_id=r.id) }}" class="btn btn-primary btn-sm" style="flex-shrink:0;">Donate</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{# ── Doctor: pending review alert ────────────────────────────────────────── #}
+{% if session.role == 'doctor' and stats.pending_review > 0 %}
+<div style="background:rgba(255,184,0,0.08);border:1px solid rgba(255,184,0,0.2);
+            border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:24px;
+            display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span style="font-size:22px;">⏳</span>
+    <div>
+      <div style="font-weight:600;color:var(--amber);">{{ stats.pending_review }} appointment{{ 's' if stats.pending_review != 1 else '' }} awaiting your medical review</div>
+      <div style="font-size:13px;color:var(--text-3);margin-top:2px;">These donors are waiting for your approval before their donation can be scheduled.</div>
+    </div>
+  </div>
+  <a href="{{ url_for('doctor.review_queue') }}" class="btn btn-primary">Review Now →</a>
+</div>
+{% endif %}
+
+{# ── Main dashboard grid ──────────────────────────────────────────────────── #}
+<div class="dashboard-grid">
+
+  {# ── Left: Recent requests ──────────────────────────────────────────────── #}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🩸 RECENT REQUESTS</div>
+      <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-ghost btn-sm">View all →</a>
+    </div>
+    {% if requests %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Blood</th>
+            <th>Hospital</th>
+            <th>Qty</th>
+            <th>Urgency</th>
+            <th>Status</th>
+            {% if session.role == 'donor' %}<th></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in requests %}
+          <tr class="urgency-{{ r.urgency }}">
+            <td><span class="blood-badge">{{ r.blood_type }}</span></td>
+            <td><strong>{{ r.hospital_name }}</strong></td>
+            <td>{{ r.quantity }} units</td>
+            <td><span class="badge badge-{{ r.urgency }}">{{ r.urgency }}</span></td>
+            <td><span class="badge badge-open">{{ r.status | status_label }}</span></td>
+            {% if session.role == 'donor' %}
+            <td>
+              <a href="{{ url_for('appointments.new_appointment', request_id=r.id) }}"
+                 class="btn btn-primary btn-sm">Donate</a>
+            </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="icon">🩸</div>
+      <p>No requests found.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── Right: Appointments + Quick actions ──────────────────────────────── #}
+  <div style="display:flex;flex-direction:column;gap:20px;">
+
+    {# ── Appointments panel (non-doctor, doctor sees pending queue) ────── #}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          {% if session.role == 'doctor' %}🩺 REVIEW QUEUE{% else %}📅 APPOINTMENTS{% endif %}
+        </div>
+        <a href="{% if session.role == 'doctor' %}{{ url_for('doctor.review_queue') }}{% else %}{{ url_for('appointments.appointments') }}{% endif %}"
+           class="btn btn-ghost btn-sm">View all →</a>
+      </div>
+
+      {% if appointments %}
+        {% for a in appointments[:5] %}
+        <div style="display:flex;align-items:center;justify-content:space-between;
+                    padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+          <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+            {# Status colour dot #}
+            <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:
+              {% if a.status == 'scheduled' %}var(--green)
+              {% elif a.status == 'pending_doctor_approval' %}var(--amber)
+              {% elif a.status == 'rejected_by_doctor' %}var(--red)
+              {% elif a.status == 'reschedule_requested' %}var(--amber)
+              {% elif a.status == 'completed' %}var(--blue)
+              {% else %}var(--border)
+              {% endif %};"></span>
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:14px;white-space:nowrap;
+                          overflow:hidden;text-overflow:ellipsis;">
+                {% if session.role == 'donor' %}{{ a.hospital_name }}
+                {% elif session.role == 'hospital' %}{{ a.donor_name }}
+                {% else %}{{ a.donor_name }} → {{ a.hospital_name }}
+                {% endif %}
+              </div>
+              <div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">
+                {{ a.scheduled_date }} · {{ a.scheduled_time }}
+              </div>
+            </div>
+          </div>
+          <span class="badge
+            {% if a.status == 'pending_doctor_approval' %}badge-pending
+            {% elif a.status == 'scheduled' %}badge-scheduled
+            {% elif a.status == 'rejected_by_doctor' %}badge-rejected
+            {% elif a.status == 'reschedule_requested' %}badge-reschedule
+            {% elif a.status == 'completed' %}badge-completed
+            {% elif a.status == 'cancelled' %}badge-cancelled
+            {% else %}badge-default{% endif %}"
+            style="flex-shrink:0;margin-left:8px;font-size:10px;">
+            {{ a.status | status_label }}
+          </span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:24px;">
+          <div class="icon">
+            {% if session.role == 'doctor' %}🩺{% else %}📅{% endif %}
+          </div>
+          <p>{% if session.role == 'doctor' %}No pending reviews.{% else %}No appointments yet.{% endif %}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    {# ── Quick actions ────────────────────────────────────────────────────── #}
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;">⚡ QUICK ACTIONS</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% if session.role == 'hospital' %}
+        <a href="{{ url_for('requests.new_request') }}" class="btn btn-primary btn-full">🩸 Post Blood Request</a>
+        <a href="{{ url_for('appointments.appointments') }}" class="btn btn-outline btn-full">📅 View Appointments</a>
+        {% elif session.role == 'donor' %}
+        <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-primary btn-full">🩸 Browse Requests</a>
+        <a href="{{ url_for('appointments.appointments') }}" class="btn btn-outline btn-full">📅 My Appointments</a>
+        {% elif session.role == 'doctor' %}
+        <a href="{{ url_for('doctor.review_queue') }}" class="btn btn-primary btn-full">🩺 Review Queue</a>
+        <a href="{{ url_for('appointments.appointments') }}" class="btn btn-outline btn-full">📅 All Appointments</a>
+        <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-outline btn-full">🩸 All Requests</a>
+        {% endif %}
+        <a href="{{ url_for('appointments.profile') }}" class="btn btn-outline btn-full">👤 My Profile</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.pending-timeline {
+  border-radius:var(--radius-lg);background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.07);padding:18px 20px;
+}
+.pending-section-header {
+  display:flex;align-items:center;gap:10px;margin-bottom:12px;
+}
+.pending-dot { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+.today-dot     { background:var(--red);   box-shadow:0 0 6px var(--red); }
+.yesterday-dot { background:var(--text-3); }
+.pending-day-label {
+  font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text-2);font-weight:600;
+}
+.pending-count-badge {
+  font-family:var(--font-mono);font-size:11px;background:rgba(232,0,13,0.15);
+  color:var(--red);border:1px solid rgba(232,0,13,0.25);border-radius:20px;padding:1px 8px;
+}
+.pending-list { display:flex;flex-direction:column;gap:8px; }
+.pending-row {
+  display:flex;align-items:center;gap:12px;
+  background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);
+  border-radius:var(--radius);padding:10px 14px;flex-wrap:wrap;
+}
+.pending-row.urgency-critical { border-left:3px solid var(--red); }
+.pending-row.urgency-urgent   { border-left:3px solid var(--amber); }
+.pending-row.urgency-normal   { border-left:3px solid var(--green); }
+.pending-row-info { flex:1;min-width:100px;display:flex;flex-direction:column;gap:2px; }
+.pending-qty { font-size:12px;color:var(--text-3);font-family:var(--font-mono); }
+.pending-time { font-size:11px;color:var(--text-3);font-family:var(--font-mono);white-space:nowrap; }
+</style>
+{% endblock %}

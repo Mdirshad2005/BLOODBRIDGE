@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}BloodBridge{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+<div class="app-wrapper">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <a href="{{ url_for('auth.index') }}" class="logo-mark">
+        <div class="logo-icon">🩸</div>
+        <div class="logo-text">Blood<span>Bridge</span></div>
+      </a>
+    </div>
+
+    <div class="sidebar-user">
+      <div class="avatar">{{ session.name[0].upper() if session.name else '?' }}</div>
+      <div class="user-info">
+        <div class="name">{{ session.name }}</div>
+        <div class="role-badge">{{ session.role }}</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-label">Main</div>
+      <a href="{{ url_for('dashboard.dashboard') }}"
+         class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}">
+        <span class="icon">🏠</span> Dashboard
+      </a>
+      <a href="{{ url_for('requests.blood_requests') }}"
+         class="nav-link {% if 'request' in (request.endpoint or '') %}active{% endif %}">
+        <span class="icon">🩸</span> Blood Requests
+      </a>
+
+      {% if session.role != 'doctor' %}
+      <a href="{{ url_for('appointments.appointments') }}"
+         class="nav-link {% if request.endpoint == 'appointments.appointments' %}active{% endif %}">
+        <span class="icon">📅</span> Appointments
+      </a>
+      {% endif %}
+
+      {% if session.role == 'doctor' %}
+      <div class="nav-label">Doctor</div>
+      <a href="{{ url_for('doctor.review_queue') }}"
+         class="nav-link {% if 'doctor' in (request.endpoint or '') %}active{% endif %}">
+        <span class="icon">🩺</span> Review Queue
+        <span class="nav-badge" id="sidebarBadge" style="display:none;"></span>
+      </a>
+      <a href="{{ url_for('appointments.appointments') }}"
+         class="nav-link {% if request.endpoint == 'appointments.appointments' %}active{% endif %}">
+        <span class="icon">📅</span> All Appointments
+      </a>
+      {% endif %}
+
+      {% if session.role == 'hospital' %}
+      <div class="nav-label">Hospital</div>
+      <a href="{{ url_for('requests.new_request') }}" class="nav-link">
+        <span class="icon">➕</span> New Request
+      </a>
+      {% endif %}
+
+      <div class="nav-label">Account</div>
+      <a href="{{ url_for('appointments.notifications') }}"
+         class="nav-link {% if request.endpoint == 'appointments.notifications' %}active{% endif %}">
+        <span class="icon">🔔</span> Notifications
+        <span class="nav-badge" id="sidebarNotifBadge" style="display:none;"></span>
+      </a>
+      <a href="{{ url_for('appointments.profile') }}"
+         class="nav-link {% if request.endpoint == 'appointments.profile' %}active{% endif %}">
+        <span class="icon">👤</span> My Profile
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <a href="{{ url_for('auth.logout') }}" class="nav-link" style="color:var(--text-3);">
+        <span class="icon">🚪</span> Sign Out
+      </a>
+    </div>
+  </aside>
+
+  <!-- ── Main content ──────────────────────────────────────────────────── -->
+  <div class="main-content">
+    <header class="topbar">
+      <button class="mobile-menu-btn"
+              onclick="document.getElementById('sidebar').classList.toggle('open')"
+              style="display:none;background:none;border:none;color:var(--text);
+                     font-size:22px;cursor:pointer;">☰</button>
+      <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+      <div class="topbar-actions">
+        {% block topbar_actions %}{% endblock %}
+
+        <!-- Notification bell + dropdown -->
+        <div style="position:relative;" id="notifWrap">
+          <button class="notif-btn" id="notifBtn" onclick="toggleDropdown()"
+                  title="Notifications">
+            🔔
+            <span class="notif-dot" id="notifDot" style="display:none;"></span>
+          </button>
+
+          <!-- Dropdown panel -->
+          <div id="notifDropdown" class="notif-dropdown" style="display:none;">
+            <div class="nd-header">
+              <span style="font-family:var(--font-head);font-size:16px;letter-spacing:1px;">
+                NOTIFICATIONS
+              </span>
+              <button onclick="markAllFromDropdown()"
+                      style="background:none;border:none;color:var(--text-3);
+                             font-size:12px;cursor:pointer;font-family:inherit;">
+                Mark all read
+              </button>
+            </div>
+            <div id="ndList">
+              <div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px;">
+                Loading…
+              </div>
+            </div>
+            <div class="nd-footer">
+              <a href="{{ url_for('appointments.notifications') }}"
+                 style="font-size:13px;color:var(--red);text-decoration:none;">
+                View all notifications →
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=True) %}
+      {% if messages %}
+      <div style="padding:16px 28px 0;">
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}" style="margin-bottom:8px;">
+          {% if category == 'success' %}✓{% else %}✕{% endif %} {{ message }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    <main class="page-body">
+      {% block content %}{% endblock %}
+    </main>
+  </div><!-- /main-content -->
+</div><!-- /app-wrapper -->
+
+<!-- ── Toast container ────────────────────────────────────────────────── -->
+<div id="toastContainer" style="
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  display:flex;flex-direction:column;gap:10px;pointer-events:none;"></div>
+
+<style>
+/* Notification dropdown */
+.notif-dropdown{
+  position:absolute;right:0;top:calc(100% + 8px);
+  width:340px;background:var(--dark-2);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow);z-index:200;overflow:hidden;
+}
+.nd-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;border-bottom:1px solid var(--border);
+}
+.nd-footer{
+  padding:12px 16px;border-top:1px solid var(--border);text-align:center;
+}
+.nd-item{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);
+  transition:background 0.15s;cursor:default;
+}
+.nd-item:hover{background:var(--dark-3);}
+.nd-item:last-child{border-bottom:none;}
+.nd-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;
+         justify-content:center;font-size:14px;flex-shrink:0;
+         background:rgba(255,255,255,0.06);}
+.nd-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;}
+.nd-msg{font-size:12px;color:var(--text-3);line-height:1.4;
+        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.nd-time{font-size:10px;color:var(--text-3);font-family:var(--font-mono);
+         white-space:nowrap;margin-top:2px;}
+
+/* Toast */
+.toast{
+  background:var(--dark-2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px 16px;
+  display:flex;align-items:center;gap:10px;
+  font-size:13px;color:var(--text);
+  box-shadow:var(--shadow);pointer-events:auto;
+  animation:slideUp 0.3s ease;max-width:320px;
+}
+.toast.success{border-color:rgba(0,232,122,0.3);}
+.toast.error{border-color:rgba(232,0,13,0.3);}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+</style>
+
+<script>
+// ── Notification polling (every 30 s) ─────────────────────────────────────
+let _dropdownOpen = false;
+let _lastCount    = 0;
+
+async function pollNotifications() {
+  try {
+    const res  = await fetch('/api/notifications/unread-count');
+    const data = await res.json();
+    const n    = data.count || 0;
+
+    // Bell dot
+    const dot = document.getElementById('notifDot');
+    if (dot) dot.style.display = n > 0 ? 'block' : 'none';
+
+    // Sidebar badge
+    ['sidebarBadge','sidebarNotifBadge'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = n > 0 ? n : '';
+      el.style.display = n > 0 ? 'inline' : 'none';
+    });
+
+    // Toast if new notifications arrived since last poll
+    if (n > _lastCount && _lastCount !== 0) {
+      showToast(`🔔 ${n - _lastCount} new notification${n - _lastCount > 1 ? 's' : ''}`, 'info');
+    }
+    _lastCount = n;
+  } catch (_) {}
+}
+
+setInterval(pollNotifications, 30000);
+pollNotifications();   // run immediately on load
+
+// ── Dropdown toggle ───────────────────────────────────────────────────────
+async function toggleDropdown() {
+  const dd = document.getElementById('notifDropdown');
+  _dropdownOpen = !_dropdownOpen;
+  dd.style.display = _dropdownOpen ? 'block' : 'none';
+  if (_dropdownOpen) await loadDropdown();
+}
+
+async function loadDropdown() {
+  const list = document.getElementById('ndList');
+  list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px;">Loading…</div>';
+  try {
+    const res   = await fetch('/api/notifications/recent');
+    const items = await res.json();
+    if (items.length === 0) {
+      list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px;">No new notifications</div>';
+      return;
+    }
+    const iconMap = {doctor_review:'🩺',approved:'✅',rejected:'❌',rescheduled:'🔄',
+                     donor_confirmed:'🩸',completed:'🏆',cancelled:'🚫'};
+    list.innerHTML = items.map(n => `
+      <div class="nd-item">
+        <div class="nd-icon">${iconMap[n.type] || '🔔'}</div>
+        <div style="flex:1;min-width:0;">
+          <div class="nd-title">${escHtml(n.title)}</div>
+          <div class="nd-msg">${escHtml(n.message)}</div>
+          <div class="nd-time">${timeAgo(n.created_at)}</div>
+        </div>
+      </div>`).join('');
+  } catch (_) {
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--red);font-size:13px;">Failed to load</div>';
+  }
+}
+
+async function markAllFromDropdown() {
+  await fetch('/api/notifications/mark-all-read', {method:'POST'});
+  document.getElementById('notifDropdown').style.display = 'none';
+  _dropdownOpen = false;
+  const dot = document.getElementById('notifDot');
+  if (dot) dot.style.display = 'none';
+  ['sidebarBadge','sidebarNotifBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = ''; el.style.display = 'none'; }
+  });
+  _lastCount = 0;
+}
+
+// Close dropdown on outside click
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('notifWrap');
+  if (_dropdownOpen && wrap && !wrap.contains(e.target)) {
+    document.getElementById('notifDropdown').style.display = 'none';
+    _dropdownOpen = false;
+  }
+});
+
+// ── Toast helper ──────────────────────────────────────────────────────────
+function showToast(msg, type='info') {
+  const c     = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  c.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function timeAgo(iso) {
+  if (!iso) return '';
+  const diff = (Date.now() - new Date(iso)) / 1000;
+  if (diff < 60)   return 'just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400)return `${Math.floor(diff/3600)}h ago`;
+  return `${Math.floor(diff/86400)}d ago`;
+}
+
+// ── Mobile sidebar ────────────────────────────────────────────────────────
+const mq = window.matchMedia('(max-width:900px)');
+function applyMQ(e) {
+  const btn = document.querySelector('.mobile-menu-btn');
+  if (btn) btn.style.display = e.matches ? 'block' : 'none';
+}
+mq.addEventListener('change', applyMQ);
+applyMQ(mq);
+document.addEventListener('click', e => {
+  const sb = document.getElementById('sidebar');
+  if (window.innerWidth <= 900 && sb?.classList.contains('open')) {
+    if (!sb.contains(e.target) && !e.target.classList.contains('mobile-menu-btn')) {
+      sb.classList.remove('open');
+    }
+  }
+});
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

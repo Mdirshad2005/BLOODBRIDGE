@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Appointments — BloodBridge{% endblock %}
+{% block page_title %}APPOINTMENTS{% endblock %}
+
+{% block content %}
+
+{# ── Pending summary banner (doctor view) ────────────────────────────────── #}
+{% if session.role == 'doctor' %}
+  {% if pending_today > 0 or pending_yesterday > 0 %}
+  <div class="pending-summary-banner" style="margin-bottom:24px;">
+    <div class="psb-header">
+      <span class="psb-icon">⏳</span>
+      <span>PENDING APPOINTMENTS</span>
+    </div>
+    <div class="psb-grid">
+      <div class="psb-cell {% if pending_today > 0 %}psb-cell--active{% endif %}">
+        <div class="psb-dot today-dot"></div>
+        <div>
+          <div class="psb-day">TODAY</div>
+          {% if pending_today > 0 %}
+            <div class="psb-count psb-count--today">{{ pending_today }} pending</div>
+            <div class="psb-status">⚠ Action required</div>
+          {% else %}
+            <div class="psb-count psb-count--clear">0 pending</div>
+            <div class="psb-status psb-status--clear">✓ All clear</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="psb-divider"></div>
+      <div class="psb-cell {% if pending_yesterday > 0 %}psb-cell--stale{% endif %}">
+        <div class="psb-dot yesterday-dot"></div>
+        <div>
+          <div class="psb-day">YESTERDAY</div>
+          {% if pending_yesterday > 0 %}
+            <div class="psb-count psb-count--yesterday">{{ pending_yesterday }} pending</div>
+            <div class="psb-status psb-status--stale">⚠ Still unresolved</div>
+          {% else %}
+            <div class="psb-count psb-count--clear">0 pending</div>
+            <div class="psb-status psb-status--clear">✓ All clear</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="psb-all-clear" style="margin-bottom:24px;">
+    <span style="font-size:20px;">✅</span>
+    <span>No pending appointments for today or yesterday — all clear!</span>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% if appointments %}
+
+  {% set upcoming = [] %}
+  {% set past     = [] %}
+  {% for a in appointments %}
+    {% if a.scheduled_date >= today_str %}
+      {% set _ = upcoming.append(a) %}
+    {% else %}
+      {% set _ = past.append(a) %}
+    {% endif %}
+  {% endfor %}
+
+  {# ══ UPCOMING ════════════════════════════════════════════════════════════ #}
+  {% if upcoming %}
+  <div class="apts-section-label">
+    <span class="section-dot upcoming-dot"></span>
+    UPCOMING &amp; ADVANCE BOOKINGS
+    <span class="section-count">{{ upcoming|length }}</span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:32px;">
+  {% for a in upcoming %}
+  {% set days_diff = a.scheduled_date | days_from_today %}
+  <div class="card apt-card" style="border-left:3px solid
+    {% if a.status == 'scheduled' %}var(--green)
+    {% elif a.status == 'pending_doctor_approval' %}var(--amber)
+    {% elif a.status == 'doctor_approved' %}var(--green)
+    {% elif a.status == 'rejected_by_doctor' %}var(--red)
+    {% elif a.status == 'reschedule_requested' %}var(--amber)
+    {% elif a.status == 'completed' %}var(--blue)
+    {% elif a.status == 'cancelled' %}var(--border)
+    {% else %}var(--border)
+    {% endif %};">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+
+      {# Date block #}
+      <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+        <div style="text-align:center;min-width:54px;">
+          <div style="font-family:var(--font-head);font-size:30px;line-height:1;color:var(--white);">
+            {{ a.scheduled_date[8:10] }}
+          </div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-3);
+                      text-transform:uppercase;letter-spacing:1px;">
+            {% set months = ['','JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'] %}
+            {{ months[a.scheduled_date[5:7]|int] }} {{ a.scheduled_date[:4] }}
+          </div>
+          <div style="font-size:12px;color:var(--text-2);margin-top:4px;">{{ a.scheduled_time }}</div>
+          {% if days_diff == 0 %}
+            <div class="advance-pill advance-today">TODAY</div>
+          {% elif days_diff == 1 %}
+            <div class="advance-pill advance-tmrw">TOMORROW</div>
+          {% elif days_diff <= 7 %}
+            <div class="advance-pill advance-week">{{ days_diff }} DAYS</div>
+          {% else %}
+            <div class="advance-pill advance-future">{{ days_diff }} DAYS</div>
+          {% endif %}
+        </div>
+        <div style="width:1px;height:60px;background:var(--border);"></div>
+
+        {# Core info #}
+        <div>
+          <div style="font-weight:700;font-size:16px;color:var(--text);">
+            {% if session.role == 'donor' %}{{ a.hospital_name }}
+            {% elif session.role == 'hospital' %}{{ a.donor_name }}
+            {% else %}{{ a.donor_name }} → {{ a.hospital_name }}{% endif %}
+          </div>
+          {% if a.blood_type %}
+          <div style="margin-top:4px;">
+            <span class="blood-badge" style="width:28px;height:28px;font-size:11px;">{{ a.blood_type }}</span>
+          </div>
+          {% endif %}
+          {% if a.donor_notes %}
+          <div style="font-size:13px;color:var(--text-3);margin-top:4px;">{{ a.donor_notes }}</div>
+          {% endif %}
+          {# Doctor notes — shown to all roles on approved/rejected #}
+          {% if a.doctor_notes and a.status in ['scheduled','rejected_by_doctor','reschedule_requested'] %}
+          <div style="margin-top:6px;padding:6px 10px;background:rgba(255,255,255,0.04);
+                      border-radius:6px;border:1px solid rgba(255,255,255,0.07);">
+            <span style="font-size:10px;font-family:var(--font-mono);color:var(--text-3);
+                         text-transform:uppercase;letter-spacing:1px;">Doctor Note:</span>
+            <p style="font-size:13px;color:var(--text-2);margin-top:2px;">{{ a.doctor_notes }}</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Status + Actions #}
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        {# Status badge with human-readable label #}
+        <span class="badge
+          {% if a.status == 'pending_doctor_approval' %}badge-pending
+          {% elif a.status == 'scheduled' %}badge-scheduled
+          {% elif a.status == 'doctor_approved' %}badge-approved
+          {% elif a.status == 'rejected_by_doctor' %}badge-rejected
+          {% elif a.status == 'reschedule_requested' %}badge-reschedule
+          {% elif a.status == 'completed' %}badge-completed
+          {% elif a.status == 'cancelled' %}badge-cancelled
+          {% else %}badge-default{% endif %}">
+          {{ a.status | status_label }}
+        </span>
+
+        {# ── ROLE-BASED ACTIONS ──────────────────────────────────────────── #}
+
+        {# HOSPITAL: can only mark complete after SCHEDULED, or cancel #}
+        {% if session.role == 'hospital' %}
+          {% if a.status == 'pending_doctor_approval' %}
+            <span style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">
+              ⏳ Awaiting doctor
+            </span>
+          {% elif a.status == 'scheduled' %}
+            <form method="POST" action="{{ url_for('appointments.update_appointment', apt_id=a.id) }}" style="display:inline;">
+              <input type="hidden" name="status" value="completed">
+              <button type="submit" class="btn btn-primary btn-sm">✓ Mark Complete</button>
+            </form>
+            <form method="POST" action="{{ url_for('appointments.update_appointment', apt_id=a.id) }}" style="display:inline;">
+              <input type="hidden" name="status" value="cancelled">
+              <button type="submit" class="btn btn-outline btn-sm">✕ Cancel</button>
+            </form>
+          {% elif a.status == 'rejected_by_doctor' %}
+            <span style="font-size:12px;color:var(--red);font-family:var(--font-mono);">
+              Not cleared by doctor
+            </span>
+          {% endif %}
+
+        {# DONOR: can cancel pending; re-book if reschedule requested #}
+        {% elif session.role == 'donor' %}
+          {% if a.status == 'pending_doctor_approval' %}
+            <form method="POST" action="{{ url_for('appointments.update_appointment', apt_id=a.id) }}" style="display:inline;">
+              <input type="hidden" name="status" value="cancelled">
+              <button type="submit" class="btn btn-outline btn-sm">Cancel</button>
+            </form>
+          {% elif a.status == 'reschedule_requested' %}
+            <a href="{{ url_for('appointments.new_appointment', request_id=a.request_id) }}"
+               class="btn btn-primary btn-sm">↻ Re-book Slot</a>
+          {% endif %}
+
+        {# DOCTOR: link to review queue for pending #}
+        {% elif session.role == 'doctor' %}
+          {% if a.status == 'pending_doctor_approval' %}
+            <a href="{{ url_for('doctor.review_queue') }}" class="btn btn-primary btn-sm">Review →</a>
+          {% endif %}
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+  {% endif %}
+
+  {# ══ PAST ════════════════════════════════════════════════════════════════ #}
+  {% if past %}
+  <div class="apts-section-label" style="color:var(--text-3);">
+    <span class="section-dot past-dot"></span>
+    PAST APPOINTMENTS
+    <span class="section-count" style="background:rgba(255,255,255,0.05);color:var(--text-3);">{{ past|length }}</span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;">
+  {% for a in past | reverse %}
+  <div class="card" style="opacity:0.6;border-left:3px solid
+    {% if a.status == 'completed' %}var(--blue)
+    {% elif a.status == 'cancelled' %}var(--border)
+    {% elif a.status == 'rejected_by_doctor' %}var(--red)
+    {% else %}var(--border){% endif %};">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="text-align:center;min-width:40px;">
+          <div style="font-family:var(--font-head);font-size:24px;line-height:1;color:var(--white);">{{ a.scheduled_date[8:10] }}</div>
+          <div style="font-size:10px;font-family:var(--font-mono);color:var(--text-3);text-transform:uppercase;">
+            {% set months = ['','JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'] %}
+            {{ months[a.scheduled_date[5:7]|int] }}
+          </div>
+        </div>
+        <div>
+          <div style="font-weight:600;font-size:14px;color:var(--text);">
+            {% if session.role == 'donor' %}{{ a.hospital_name }}
+            {% elif session.role == 'hospital' %}{{ a.donor_name }}
+            {% else %}{{ a.donor_name }} → {{ a.hospital_name }}{% endif %}
+          </div>
+          <div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);">
+            {{ a.scheduled_time }}
+            {% if a.blood_type %} · {{ a.blood_type }}{% endif %}
+          </div>
+        </div>
+      </div>
+      <span class="badge
+        {% if a.status == 'completed' %}badge-completed
+        {% elif a.status == 'cancelled' %}badge-cancelled
+        {% elif a.status == 'rejected_by_doctor' %}badge-rejected
+        {% else %}badge-default{% endif %}">
+        {{ a.status | status_label }}
+      </span>
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+  {% endif %}
+
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="icon">📅</div>
+    <p>No appointments yet.</p>
+    {% if session.role == 'donor' %}
+    <a href="{{ url_for('requests.blood_requests') }}" class="btn btn-primary" style="margin-top:16px;">Browse Blood Requests</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<style>
+.apts-section-label {
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text-2);font-weight:700;margin-bottom:14px;
+}
+.section-dot { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+.upcoming-dot { background:var(--blue);box-shadow:0 0 6px var(--blue); }
+.past-dot { background:var(--text-3); }
+.section-count {
+  font-size:11px;background:rgba(77,166,255,0.12);color:var(--blue);
+  border:1px solid rgba(77,166,255,0.2);border-radius:20px;padding:1px 8px;
+}
+.advance-pill {
+  display:inline-block;font-family:var(--font-mono);font-size:9px;font-weight:700;
+  letter-spacing:0.5px;border-radius:4px;padding:2px 5px;margin-top:6px;
+  text-align:center;white-space:nowrap;
+}
+.advance-today  { background:rgba(232,0,13,0.18);  color:var(--red);   border:1px solid rgba(232,0,13,0.35); }
+.advance-tmrw   { background:rgba(255,180,0,0.15); color:var(--amber); border:1px solid rgba(255,180,0,0.3); }
+.advance-week   { background:rgba(77,166,255,0.12);color:var(--blue);  border:1px solid rgba(77,166,255,0.25); }
+.advance-future { background:rgba(255,255,255,0.05);color:var(--text-2);border:1px solid rgba(255,255,255,0.1); }
+</style>
+{% endblock %}

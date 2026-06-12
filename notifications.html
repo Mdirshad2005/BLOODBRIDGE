@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Notifications — BloodBridge{% endblock %}
+{% block page_title %}NOTIFICATIONS{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-outline btn-sm" onclick="markAll()">✓ Mark all read</button>
+{% endblock %}
+
+{% block content %}
+
+{% if notifications %}
+
+  {% set unread = [] %}
+  {% set read   = [] %}
+  {% for n in notifications %}
+    {% if not n.is_read %}{% set _ = unread.append(n) %}
+    {% else %}{% set _ = read.append(n) %}{% endif %}
+  {% endfor %}
+
+  {# ── UNREAD ───────────────────────────────────────────────────────────── #}
+  {% if unread %}
+  <div class="notif-section-label" style="margin-bottom:14px;">
+    <span class="notif-dot" style="background:var(--red);box-shadow:0 0 6px var(--red);"></span>
+    UNREAD — {{ unread|length }}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:32px;">
+  {% for n in unread %}
+  <div class="notif-card notif-card--unread" id="notif-{{ n.id }}">
+    <div class="notif-icon-wrap {% if n.type in ['approved','donor_confirmed'] %}notif-icon--green{% elif n.type in ['rejected','cancelled'] %}notif-icon--red{% elif n.type == 'rescheduled' %}notif-icon--amber{% elif n.type == 'doctor_review' %}notif-icon--blue{% else %}notif-icon--default{% endif %}">
+      {% if n.type == 'approved' or n.type == 'donor_confirmed' %}✅
+      {% elif n.type == 'rejected' %}❌
+      {% elif n.type == 'rescheduled' %}🔄
+      {% elif n.type == 'doctor_review' %}🩺
+      {% elif n.type == 'completed' %}🏆
+      {% elif n.type == 'cancelled' %}🚫
+      {% else %}🔔{% endif %}
+    </div>
+    <div style="flex:1;min-width:0;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+        <div style="font-weight:600;font-size:14px;color:var(--text);">{{ n.title }}</div>
+        <div style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);white-space:nowrap;flex-shrink:0;">
+          {{ n.created_at.strftime('%d %b %H:%M') if n.created_at else '' }}
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--text-2);margin-top:4px;line-height:1.6;">{{ n.message }}</div>
+      {% if n.channel and n.channel != 'in_app' %}
+      <div style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);margin-top:4px;">
+        Sent via {{ n.channel.upper() }}
+        {% if n.delivery_status == 'failed' %}<span style="color:var(--red);">· delivery failed</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div style="width:8px;height:8px;border-radius:50%;background:var(--red);flex-shrink:0;margin-top:4px;"></div>
+  </div>
+  {% endfor %}
+  </div>
+  {% endif %}
+
+  {# ── READ ─────────────────────────────────────────────────────────────── #}
+  {% if read %}
+  <div class="notif-section-label" style="color:var(--text-3);margin-bottom:14px;">
+    <span class="notif-dot" style="background:var(--text-3);"></span>
+    EARLIER — {{ read|length }}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+  {% for n in read %}
+  <div class="notif-card" id="notif-{{ n.id }}" style="opacity:0.7;">
+    <div class="notif-icon-wrap {% if n.type in ['approved','donor_confirmed'] %}notif-icon--green{% elif n.type in ['rejected','cancelled'] %}notif-icon--red{% elif n.type == 'rescheduled' %}notif-icon--amber{% elif n.type == 'doctor_review' %}notif-icon--blue{% else %}notif-icon--default{% endif %}">
+      {% if n.type == 'approved' or n.type == 'donor_confirmed' %}✅
+      {% elif n.type == 'rejected' %}❌
+      {% elif n.type == 'rescheduled' %}🔄
+      {% elif n.type == 'doctor_review' %}🩺
+      {% elif n.type == 'completed' %}🏆
+      {% elif n.type == 'cancelled' %}🚫
+      {% else %}🔔{% endif %}
+    </div>
+    <div style="flex:1;min-width:0;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+        <div style="font-weight:600;font-size:14px;color:var(--text);">{{ n.title }}</div>
+        <div style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);white-space:nowrap;flex-shrink:0;">
+          {{ n.created_at.strftime('%d %b %H:%M') if n.created_at else '' }}
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--text-2);margin-top:4px;line-height:1.6;">{{ n.message }}</div>
+      {% if n.channel and n.channel != 'in_app' %}
+      <div style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);margin-top:4px;">
+        Sent via {{ n.channel.upper() }}
+        {% if n.delivery_status == 'failed' %}<span style="color:var(--red);">· delivery failed</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+  {% endif %}
+
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="icon">🔔</div>
+    <p>No notifications yet.</p>
+    <p style="font-size:13px;margin-top:8px;">
+      You'll receive updates about appointments, approvals, and blood requests here.
+    </p>
+  </div>
+</div>
+{% endif %}
+
+<style>
+.notif-section-label {
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text-2);font-weight:700;
+}
+.notif-dot { width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block; }
+.notif-card {
+  display:flex;align-items:flex-start;gap:14px;
+  background:var(--dark-2);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:16px 18px;
+  transition:border-color 0.2s;
+}
+.notif-card--unread {
+  border-color:rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.03);
+}
+.notif-card:hover { border-color:rgba(255,255,255,0.18); }
+.notif-icon-wrap {
+  width:40px;height:40px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;flex-shrink:0;
+}
+.notif-icon--green   { background:rgba(0,232,122,0.12);  border:1px solid rgba(0,232,122,0.2); }
+.notif-icon--red     { background:rgba(232,0,13,0.12);   border:1px solid rgba(232,0,13,0.2); }
+.notif-icon--amber   { background:rgba(255,184,0,0.12);  border:1px solid rgba(255,184,0,0.2); }
+.notif-icon--blue    { background:rgba(77,166,255,0.12); border:1px solid rgba(77,166,255,0.2); }
+.notif-icon--default { background:rgba(255,255,255,0.05);border:1px solid var(--border); }
+</style>
+
+<script>
+async function markAll() {
+  await fetch('/api/notifications/mark-all-read', { method: 'POST' });
+  document.querySelectorAll('.notif-card--unread').forEach(c => {
+    c.classList.remove('notif-card--unread');
+    c.style.opacity = '0.7';
+    const dot = c.querySelector('[style*="background:var(--red)"]');
+    if (dot) dot.remove();
+  });
+  const bellDot = document.getElementById('notifDot');
+  if (bellDot) bellDot.style.display = 'none';
+  ['sidebarBadge','sidebarNotifBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = ''; el.style.display = 'none'; }
+  });
+}
+</script>
+{% endblock %}
